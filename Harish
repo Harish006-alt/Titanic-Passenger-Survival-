@@ -1,0 +1,100 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import joblib
+
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report
+
+# Load datasets
+train = pd.read_csv("train.csv")
+test = pd.read_csv("test.csv")
+
+print(train.head())
+print(train.info())
+print(train.isnull().sum())
+
+# Data preprocessing
+for df in [train, test]:
+    df["Age"] = df["Age"].fillna(df["Age"].median())
+    df["Fare"] = df["Fare"].fillna(df["Fare"].median())
+    df["Embarked"] = df["Embarked"].fillna(df["Embarked"].mode()[0])
+
+    df["Sex"] = df["Sex"].map({"male": 0, "female": 1})
+    df["Embarked"] = df["Embarked"].map({"S": 0, "C": 1, "Q": 2})
+
+# Data Visualization
+plt.figure(figsize=(6, 4))
+train["Survived"].value_counts().plot(kind="bar")
+plt.title("Passenger Survival Count")
+plt.xlabel("Survived")
+plt.ylabel("Count")
+plt.show()
+
+plt.figure(figsize=(6, 4))
+train.groupby("Sex")["Survived"].mean().plot(kind="bar")
+plt.title("Survival Rate by Gender")
+plt.xlabel("Gender (0 = Male, 1 = Female)")
+plt.ylabel("Survival Rate")
+plt.show()
+
+plt.figure(figsize=(6, 4))
+plt.hist(train["Age"], bins=30)
+plt.title("Age Distribution")
+plt.xlabel("Age")
+plt.ylabel("Frequency")
+plt.show()
+
+# Feature selection
+features = [
+    "Pclass",
+    "Sex",
+    "Age",
+    "SibSp",
+    "Parch",
+    "Fare",
+    "Embarked"
+]
+
+X = train[features]
+y = train["Survived"]
+
+# Split data
+X_train, X_valid, y_train, y_valid = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+# Train model
+model = RandomForestClassifier(
+    n_estimators=100,
+    random_state=42
+)
+
+model.fit(X_train, y_train)
+
+# Evaluate model
+predictions = model.predict(X_valid)
+
+accuracy = accuracy_score(y_valid, predictions)
+
+print("Accuracy:", accuracy)
+print(classification_report(y_valid, predictions))
+
+# Save model
+joblib.dump(model, "titanic_model.pkl")
+
+# Predict on test dataset
+X_test = test[features]
+test_predictions = model.predict(X_test)
+
+submission = pd.DataFrame({
+    "PassengerId": test["PassengerId"],
+    "Survived": test_predictions
+})
+
+submission.to_csv("submission.csv", index=False)
+
+print(submission.head())
